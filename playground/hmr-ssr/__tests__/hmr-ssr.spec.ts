@@ -1201,6 +1201,26 @@ async function setupModuleRunner(
   })
 
   runner = (server.environments.ssr as RunnableDevEnvironment).runner
+  if (process.env.VITE_DIAG) {
+    const d = (...a: unknown[]) =>
+      process.stderr.write(
+        `[diag ${performance.now().toFixed(0)}] ${a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')}\n`,
+      )
+    server.watcher.on('all', (ev, f) => d('watcher', ev, posix.basename(slash(f))))
+    for (const f of ['hmrDep.js', 'hmrNestedDep.js']) {
+      const full = resolve(testDir, f)
+      fs.watchFile(full, { interval: 100 }, (c, p) =>
+        d('rawpoll', f, { size: [p.size, c.size], mtime: [p.mtimeMs, c.mtimeMs], atime: [p.atimeMs, c.atimeMs] }),
+      )
+    }
+    const hot = server.environments.ssr.hot
+    const send = hot.send.bind(hot)
+    hot.send = ((...args: any[]) => {
+      const p = args[0]
+      d('ssr hot.send', typeof p === 'string' ? p : { type: p.type, updates: p.updates?.map((u: any) => u.path), path: p.path })
+      return (send as any)(...args)
+    }) as any
+  }
 
   await waitForWatcher(server, waitForFile)
 
@@ -1215,6 +1235,8 @@ async function setupModuleRunner(
 class HMRMockLogger {
   log(...msg: unknown[]) {
     const log = msg.join(' ')
+    if (process.env.VITE_DIAG)
+      process.stderr.write(`[diag ${performance.now().toFixed(0)}] runner: ${log}\n`)
     clientLogs.push(log)
     logsEmitter.emit('log', log)
   }

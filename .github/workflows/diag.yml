@@ -20,8 +20,8 @@ jobs:
           cache: true
       - run: pnpm playwright install chromium
       - run: pnpm run build
-      - name: loop serve-bundled hmr
-        run: node scripts/diag-loop.mjs serve-bundled playground/hmr/__tests__/hmr.spec.ts 25 "navigated http://localhost:5174/accept-exports/dynamic-imports/"
+      - name: loop serve hmr-ssr
+        run: node scripts/diag-loop.mjs serve playground/hmr-ssr/__tests__/hmr-ssr.spec.ts 30 "editFile hmrDep.js"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
