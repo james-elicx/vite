@@ -1,0 +1,37 @@
+name: Diag
+on:
+  push:
+    branches: [diag/*]
+permissions: {}
+env:
+  NODE_OPTIONS: --max-old-space-size=6144
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+jobs:
+  diag:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@26
+          cache: true
+      - run: pnpm playwright install chromium
+      - run: node scripts/diag-instrument-chokidar.cjs
+      - run: pnpm run build
+      - name: Test serve
+        if: always()
+        run: pnpm run test-serve 2>&1 | Tee-Object -FilePath serve.log; exit 0
+      - name: Test build
+        if: always()
+        run: pnpm run test-build 2>&1 | Tee-Object -FilePath build.log; exit 0
+      - name: Summary
+        if: always()
+        run: |
+          Select-String -Path serve.log,build.log -Pattern 'diag-throttle|^ FAIL |FAIL .*hmr-ssr|Test Files' | ForEach-Object { $_.Line }
