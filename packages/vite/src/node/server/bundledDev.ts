@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import getEtag from 'etag'
 import colors from 'picocolors'
@@ -33,6 +34,12 @@ import { type NormalizedHotChannelClient, debugHmr, getShortName } from './hmr'
 import { prepareError } from './middlewares/error'
 
 const debug = createDebugger('vite:full-bundle-mode')
+const diag = process.env.VITE_DIAG
+  ? (...args: unknown[]) =>
+      process.stderr.write(
+        `[diag ${performance.now().toFixed(0)}] ${args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ')}\n`,
+      )
+  : undefined
 
 type HmrOutput = BindingClientHmrUpdate['update']
 
@@ -84,6 +91,7 @@ export class BundledDev {
   private _closed = false
   private clients = new Clients()
   private debouncedFullReload = debounce(20, () => {
+    diag?.('broadcast full-reload')
     this.environment.hot.send({ type: 'full-reload', path: '*' })
     this.environment.logger.info(colors.green(`page reload`), {
       timestamp: true,
@@ -96,6 +104,7 @@ export class BundledDev {
   private debouncedReloadNeededFlush = debounce(20, () => {
     if (this.lastBuildError || this.reloadNeededClientIds.size === 0) return
     for (const clientId of this.reloadNeededClientIds) {
+      diag?.('send reload-needed full-reload', clientId)
       this.clients.get(clientId)?.send({ type: 'full-reload', path: '*' })
     }
     this.reloadNeededClientIds.clear()
@@ -156,10 +165,15 @@ export class BundledDev {
     this.environment.hot.on(
       'vite:client-connected',
       async (payload, client) => {
+        diag?.('client-connected', payload.clientId)
         this.clients.setupIfNeeded(client, payload.clientId)
         await this.devEngine.registerClient(payload.clientId)
+        diag?.('registered', payload.clientId)
       },
     )
+    this.environment.hot.on('vite:diag', (payload, client) => {
+      diag?.('client-diag', this.clients.getId(client), payload)
+    })
     this.environment.hot.on('vite:bundled-dev:payload-delivered', (payload) => {
       this.markPayloadDelivered(payload.filename)
     })
@@ -176,6 +190,7 @@ export class BundledDev {
     })
     this.environment.hot.on('vite:client:disconnect', (_payload, client) => {
       const clientId = this.clients.delete(client)
+      diag?.('disconnect', clientId)
       if (clientId) {
         this.devEngine.removeClient(clientId)
         this.reloadNeededClientIds.delete(clientId)
@@ -185,6 +200,7 @@ export class BundledDev {
       'vite:bundled-dev:reload-needed',
       (payload, client) => {
         const clientId = this.clients.getId(client)
+        diag?.('reload-needed', clientId, payload.reason)
         if (!clientId) return
         debug?.(
           `TRIGGER: client ${clientId} requested a page reload (${payload.reason})`,
@@ -218,6 +234,18 @@ export class BundledDev {
           return
         }
         const { updates, changedFiles } = result
+        diag?.(
+          'hmr-updates',
+          changedFiles.map((f) => path.basename(f)),
+          updates.map((u) => [
+            u.clientId,
+            u.update.type,
+            this.clients.get(u.clientId) ? 'known' : 'unknown',
+            (u.update as any).reason,
+          ]),
+          'clients',
+          [...this.clients.ids()],
+        )
         if (changedFiles.length === 0) {
           return
         }
@@ -255,6 +283,7 @@ export class BundledDev {
           return
         }
         this.lastBuildError = null
+        diag?.('on-output', { fullReloadPending: this.fullReloadPending })
 
         this.storeOutputFiles(result.output)
 
@@ -380,7 +409,9 @@ export class BundledDev {
     debug?.(
       `TRIGGER-LAZY: trigger lazy bundling for module ${moduleId} for client ${clientId}`,
     )
+    diag?.('lazy start', path.basename(moduleId), clientId)
     const result = await this.devEngine.compileEntry(moduleId, clientId)
+    diag?.('lazy done', path.basename(moduleId), clientId, result.filename)
     this.pendingPayloadFilenames.add(result.filename)
     // Serve the chunk's sourcemap, the same way an eager chunk's and an HMR
     // patch's maps are served. The chunk's relative `sourceMappingURL` resolves
@@ -418,6 +449,7 @@ export class BundledDev {
    * Note: the payload filename is unique across all clients.
    */
   markPayloadDelivered(filename: string): void {
+    diag?.('payload-delivered', filename)
     if (this.pendingPayloadFilenames.delete(filename)) {
       this.devEngine.notifyPayloadDelivered(filename)
     }
@@ -642,6 +674,10 @@ class Clients {
 
   getId(client: NormalizedHotChannelClient): string | undefined {
     return this.clientToId.get(client)
+  }
+
+  ids(): IterableIterator<string> {
+    return this.idToClient.keys()
   }
 
   getAll(): NormalizedHotChannelClient[] {

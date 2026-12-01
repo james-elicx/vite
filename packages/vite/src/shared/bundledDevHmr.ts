@@ -323,6 +323,13 @@ export class BundledDevHMRClient extends HMRClient {
     url,
     seq,
   }: BundledDevUpdatePayload): Promise<void> {
+    const d = (step: string, extra?: unknown) =>
+      this.send({
+        type: 'custom',
+        event: 'vite:diag',
+        data: { step, url, seq, lastSeq: this.lastSeq, changedIds, extra },
+      })
+    d('applyPush', { reloadPending: this.reloadPending })
     if (this.reloadPending) return
     if (seq !== this.lastSeq + 1) {
       this.requestFullReload(
@@ -333,6 +340,7 @@ export class BundledDevHMRClient extends HMRClient {
     this.lastSeq = seq
 
     const update = this.computeHmrUpdate(changedIds)
+    d('computed', update)
     if (update.type === 'full-reload') {
       this.requestFullReload(update.reason)
       return
@@ -359,7 +367,9 @@ export class BundledDevHMRClient extends HMRClient {
       return
     }
 
+    d('patch loaded')
     await this.applyUpdate(update)
+    d('applied')
     if (notify) await this.notifyListeners('vite:afterUpdate', listenerPayload)
   }
 

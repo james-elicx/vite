@@ -166,6 +166,23 @@ export async function setupTest(suite: RunnerTestSuite) {
 
   browser = await chromium.connect(wsEndpoint)
   page = await browser.newPage()
+  if (process.env.VITE_DIAG) {
+    page.on('console', (msg) =>
+      process.stderr.write(
+        `[diag ${performance.now().toFixed(0)}] browser: ${msg.text()}\n`,
+      ),
+    )
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame())
+        process.stderr.write(
+          `[diag ${performance.now().toFixed(0)}] navigated ${frame.url()}\n`,
+        )
+    })
+  }
+  if (process.env.CPU_THROTTLE) {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU_THROTTLE) })
+  }
 
   try {
     page.on('console', (msg) => {

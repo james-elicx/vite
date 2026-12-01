@@ -197,6 +197,10 @@ export function editFile(
   maybeReplacer?: ((content: Buffer) => Buffer) | ((content: string) => string),
 ): void {
   filename = path.resolve(testDir, filename)
+  if (process.env.VITE_DIAG)
+    process.stderr.write(
+      `[diag ${performance.now().toFixed(0)}] editFile ${path.basename(filename)}\n`,
+    )
   const [encoding, replacer] = maybeReplacer
     ? [encodingOrReplacer as BufferEncoding | null, maybeReplacer]
     : ['utf-8' as const, encodingOrReplacer as (content: string) => string]
