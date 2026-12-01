@@ -197,7 +197,7 @@ export function editFile(
   maybeReplacer?: ((content: Buffer) => Buffer) | ((content: string) => string),
 ): void {
   filename = path.resolve(testDir, filename)
-  if (process.env.VITE_DIAG)
+  if (process.env.VITE_DIAG || process.env.VITE_DIAG_SSR)
     process.stderr.write(
       `[diag ${performance.now().toFixed(0)}] editFile ${path.basename(filename)}\n`,
     )

@@ -20,8 +20,10 @@ jobs:
           cache: true
       - run: pnpm playwright install chromium
       - run: pnpm run build
-      - name: loop serve hmr-ssr
-        run: node scripts/diag-loop.mjs serve playground/hmr-ssr/__tests__/hmr-ssr.spec.ts 30 "editFile hmrDep.js"
+      - name: loop full serve suite
+        env:
+          DIAG_ENV: VITE_DIAG_SSR
+        run: node scripts/diag-loop.mjs serve playground 12 "editFile hmrDep.js"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

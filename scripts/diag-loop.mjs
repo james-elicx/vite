@@ -8,7 +8,7 @@ for (let i = 0; i < Number(iterations); i++) {
   const r = spawnSync(
     'pnpm',
     ['exec', 'vitest', 'run', '-c', 'vitest.config.e2e.ts', '--project', project, spec],
-    { encoding: 'utf8', shell: true, env: { ...process.env, VITE_DIAG: '1' }, maxBuffer: 1 << 28 },
+    { encoding: 'utf8', shell: true, env: { ...process.env, [process.env.DIAG_ENV || 'VITE_DIAG']: '1' }, maxBuffer: 1 << 28 },
   )
   const out = (r.stdout + r.stderr).replace(/\x1b\[[0-9;]*m/g, '')
   fs.writeFileSync(`diag-out/${i}.log`, out)

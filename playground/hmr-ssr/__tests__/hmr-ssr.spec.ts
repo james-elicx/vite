@@ -1201,7 +1201,7 @@ async function setupModuleRunner(
   })
 
   runner = (server.environments.ssr as RunnableDevEnvironment).runner
-  if (process.env.VITE_DIAG) {
+  if (process.env.VITE_DIAG_SSR) {
     const d = (...a: unknown[]) =>
       process.stderr.write(
         `[diag ${performance.now().toFixed(0)}] ${a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')}\n`,
@@ -1235,7 +1235,7 @@ async function setupModuleRunner(
 class HMRMockLogger {
   log(...msg: unknown[]) {
     const log = msg.join(' ')
-    if (process.env.VITE_DIAG)
+    if (process.env.VITE_DIAG_SSR)
       process.stderr.write(`[diag ${performance.now().toFixed(0)}] runner: ${log}\n`)
     clientLogs.push(log)
     logsEmitter.emit('log', log)
